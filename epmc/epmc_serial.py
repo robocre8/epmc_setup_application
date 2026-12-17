@@ -1,7 +1,6 @@
 import serial
 import struct
 from typing import Tuple
-from enum import Enum
 from time import sleep
 
 # Serial Protocol Command IDs
@@ -37,33 +36,25 @@ READ_MOTOR_DATA = 0x2A
 CLEAR_DATA_BUFFER = 0x2C
 GET_NUM_OF_MOTORS = 0x2D
 
-class SupportedNumOfMotors(Enum):
-    TWO = 2
-    FOUR = 4
-
 
 class EPMCSerialClient:
     """Python client for EPMC serial communication."""
 
     def __init__(self):
         self.ser: serial.Serial | None = None
-        self.num_of_motors: int = 2
 
-    def supportedNumOfMotors(self, supported_num_of_motors: SupportedNumOfMotors):
-        self.num_of_motors: int = supported_num_of_motors.value
-
-    def connect(self, port: str, baud: int = 115200, timeout: float = 0.1):
+    def connect(self, port: str, baud: int = 115200, timeout: float = 0.018):
         self.ser = serial.Serial(port, baud, timeout=timeout)
         sleep(3.0)
 
         for _ in range(10):
-            if self.confirmNumOfMotors():
+            if self.clearDataBuffer():
                 print("EPMC Connected Successfully")
                 return
             sleep(0.1)
 
         self.disconnect()
-        raise RuntimeError("EPMC supported number of motors mismatch")
+        raise RuntimeError("Could not connect to the EPMC. unplug and reconnect")
 
     def disconnect(self):
         if self.ser and self.ser.is_open:
@@ -152,71 +143,35 @@ class EPMCSerialClient:
         success, vals = self._read_floats(4)
         return success, vals
         # return success, *vals
-    
-    def write_data4(self, cmd: int, a: float, b: float, c: float, d: float):
-        payload = struct.pack("<ffff", a, b, c, d)
-        self._send_packet(cmd, payload)
-
-    def read_data8(self, cmd: int) -> Tuple[bool, float, float, float, float, float, float, float, float]:
-        self._send_packet(cmd)
-        success, vals = self._read_floats(8)
-        return success, vals
-        # return success, *vals
-
-    # ----------------------------------------------------
-
-    def confirmNumOfMotors(self):
-        success, num_of_motors = self.read_data1(GET_NUM_OF_MOTORS)
-        return (success and int(num_of_motors) == self.num_of_motors)
         
     # ------------------ Motor Commands ------------------
 
-    def writeSpeed(self, v0: float, v1: float, v2: float = 0.0, v3: float = 0.0):
-        if self.num_of_motors == SupportedNumOfMotors.TWO.value:
-            self.write_data2(WRITE_VEL, v0, v1)
-        elif self.num_of_motors == SupportedNumOfMotors.FOUR.value:
-            self.write_data4(WRITE_VEL, v0, v1, v2, v3)
+    def writeSpeed(self, v0: float, v1: float):
+        self.write_data2(WRITE_VEL, v0, v1)
 
-    def writePWM(self, pwm0: float, pwm1: float, pwm2: float = 0.0, pwm3: float = 0.0):
-        if self.num_of_motors == SupportedNumOfMotors.TWO.value:
-            self.write_data2(WRITE_PWM, pwm0, pwm1)
-        elif self.num_of_motors == SupportedNumOfMotors.FOUR.value:
-            self.write_data4(WRITE_PWM, pwm0, pwm1, pwm2, pwm3)
+    def writePWM(self, pwm0: float, pwm1: float):
+        self.write_data2(WRITE_PWM, pwm0, pwm1)
     
-    # ----- MOTOR READ HELPERS ----------
-
-    def _read_motor_array(self, cmd: int):
-        if self.num_of_motors == SupportedNumOfMotors.TWO.value:
-            success, vals = self.read_data2(cmd)
-        elif self.num_of_motors == SupportedNumOfMotors.FOUR.value:
-            success, vals = self.read_data4(cmd)
-        else:
-            return False, tuple()
-
-        return success, tuple(round(v, 4) for v in vals)
-
     # ---------- READ COMMANDS ----------
 
     def readPos(self):
-        return self._read_motor_array(READ_POS)
+        success, vals = self.read_data2(READ_POS)
+        return success, tuple(round(v, 4) for v in vals)
 
     def readVel(self):
-        return self._read_motor_array(READ_VEL)
+        success, vals = self.read_data2(READ_VEL)
+        return success, tuple(round(v, 4) for v in vals)
 
     def readUVel(self):
-        return self._read_motor_array(READ_UVEL)
+        success, vals = self.read_data2(READ_UVEL)
+        return success, tuple(round(v, 4) for v in vals)
 
     def readTVel(self):
-        return self._read_motor_array(READ_TVEL)
+        success, vals = self.read_data2(READ_TVEL)
+        return success, tuple(round(v, 4) for v in vals)
 
-    def readMotorData(self):
-        if self.num_of_motors == SupportedNumOfMotors.TWO.value:
-            success, vals = self.read_data4(READ_MOTOR_DATA)
-        elif self.num_of_motors == SupportedNumOfMotors.FOUR.value:
-            success, vals = self.read_data8(READ_MOTOR_DATA)
-        else:
-            return False, tuple()
-
+    def readData(self):
+        success, vals = self.read_data4(READ_MOTOR_DATA)
         return success, tuple(round(v, 4) for v in vals)
 
     # ------------------ PID / Timeout ------------------
