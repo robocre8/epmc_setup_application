@@ -92,19 +92,15 @@ class MotorDrawFrame(tb.Frame):
 
   def sendPwmCtrl(self):
     if g.motorIsOn[self.motorNo]:
-      g.controller.writePWM(0, 0, 0, 0)
+      g.controller.writePWM(0, 0)
       self.button2.configure(text="START MOTOR")
 
     else:
       #---------------------------------------------------------------------#
       if self.motorNo == 0:
-        g.controller.writePWM(g.motorTestPwm[self.motorNo], 0, 0, 0)
+        g.controller.writePWM(g.motorTestPwm[self.motorNo], 0)
       elif self.motorNo == 1:
-        g.controller.writePWM(0, g.motorTestPwm[self.motorNo], 0, 0)
-      elif self.motorNo == 2:
-        g.controller.writePWM(0, 0, g.motorTestPwm[self.motorNo], 0)
-      elif self.motorNo == 3:
-        g.controller.writePWM(0, 0, 0, g.motorTestPwm[self.motorNo])
+        g.controller.writePWM(0, g.motorTestPwm[self.motorNo])
       #---------------------------------------------------------------------#
       g.motorIsOn[self.motorNo] = True
       g.motorStartTime[self.motorNo] = time.time()
@@ -115,7 +111,7 @@ class MotorDrawFrame(tb.Frame):
 
   def draw_motor_ang_pos(self):
     if g.motorIsOn[self.motorNo] and g.motorTestDuration[self.motorNo] < time.time()-g.motorStartTime[self.motorNo]:
-        g.controller.writePWM(0, 0, 0, 0)
+        g.controller.writePWM(0, 0)
         g.motorIsOn[self.motorNo] = False
         self.button2.configure(text="START MOTOR")
 

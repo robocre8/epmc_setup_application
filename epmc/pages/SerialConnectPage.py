@@ -71,7 +71,7 @@ class SerialConnectFrame(tb.Frame):
     try:
       serial_port = g.port
       serial_baudrate = 115200
-      serial_timeout = 0.018
+      serial_timeout = 0.1
 
       g.controller = EPMCSerialClient()
       g.controller.connect(serial_port, serial_baudrate, serial_timeout)
